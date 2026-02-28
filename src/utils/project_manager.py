@@ -21,8 +21,10 @@ class Project:
     settings: Dict[str, Any] = field(default_factory=dict)
     
 
-# Persistent storage path
-PROJECTS_FILE = Path.home() / ".gemini" / "telegram_projects.json"
+# Persistent storage paths
+from src.utils.paths import get_home_dir
+PROJECTS_FILE = get_home_dir() / "telegram_projects.json"
+DEFAULT_TASK_FILE = get_home_dir() / "telegram_tasks.md"
 
 
 def _load_projects() -> Dict[str, Project]:
@@ -332,7 +334,8 @@ def run_terminal_command(
         Dict with stdout, stderr, and return_code
     """
     pm = get_project_manager()
-    cwd = project_path or pm.get_current_path() or str(Path.home())
+    cwd = project_path or pm.get_current_path()    
+    home = get_home_dir()
     
     try:
         result = subprocess.run(

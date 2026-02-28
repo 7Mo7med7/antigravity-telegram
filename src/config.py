@@ -9,6 +9,9 @@ from typing import Optional
 from dotenv import load_dotenv
 
 
+from src.utils.paths import get_home_dir
+
+
 @dataclass
 class Config:
     """Application configuration loaded from environment variables."""
@@ -18,8 +21,8 @@ class Config:
     authorized_chat_ids: list[int] = field(default_factory=list)
     
     # Paths
-    artifacts_path: Path = field(default_factory=lambda: Path.home() / ".gemini" / "antigravity" / "artifacts")
-    workspace_path: Path = field(default_factory=lambda: Path.home())
+    artifacts_path: Path = field(default_factory=lambda: get_home_dir() / ".gemini" / "antigravity" / "artifacts")
+    workspace_path: Path = field(default_factory=lambda: get_home_dir())
     
     # Task Watcher
     task_file_name: str = "telegram_tasks.md"

@@ -169,8 +169,18 @@ class MessageQueue:
         Returns:
             True if the approval was found and responded to
         """
+        # Update persistent file for cross-process communication
+        try:
+            from src.mcp_server.state import get_state_manager
+            state = get_state_manager()
+            await state.resolve_approval(approval_id, approved, user_message)
+        except Exception as e:
+            # Don't fail the whole response if persistence fails, but log it
+            import logging
+            logging.getLogger(__name__).error(f"Failed to persist approval resolution: {e}")
+
         message = self._pending_approvals.pop(approval_id, None)
-        if message and message.response_future:
+        if message is not None and message.response_future is not None:
             message.response_future.set_result((approved, user_message))
             return True
         return False

@@ -578,6 +578,14 @@ async def text_message_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     
     await queue.send_to_agent(message)
     
+    # Also persist as a pending prompt for the MCP server (cross-process)
+    from src.bot.handlers import get_current_project
+    add_pending_prompt(
+        prompt=text,
+        project_path=get_current_project(),
+        chat_id=update.effective_chat.id
+    )
+    
     # Acknowledge
     await update.message.reply_text("📨 Message received")
 

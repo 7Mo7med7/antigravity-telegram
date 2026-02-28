@@ -562,6 +562,20 @@ async def _handle_plan_approval(
         approval_id=request.id,
         requires_response=True,
     )
+    
+    # Save to file queue for cross-process communication
+    params = {
+        "content": plan_summary,
+        "chat_id": chat_id,
+        "type": "plan_approval_request",
+        "data": {
+            "files_affected": files_affected,
+            "task_name": task_name,
+            "approval_id": request.id,
+        },
+        "timestamp": datetime.now().isoformat()
+    }
+    _save_reply(params)
     await queue.send_to_telegram(msg)
     
     # Wait for approval
@@ -603,6 +617,19 @@ async def _handle_change_approval(
         approval_id=request.id,
         requires_response=True,
     )
+    
+    # Save to file queue for cross-process communication
+    params = {
+        "content": change_summary,
+        "chat_id": chat_id,
+        "type": "change_approval_request",
+        "data": {
+            "diff_preview": diff_preview,
+            "approval_id": request.id,
+        },
+        "timestamp": datetime.now().isoformat()
+    }
+    _save_reply(params)
     await queue.send_to_telegram(msg)
     
     # Wait for approval
@@ -688,6 +715,18 @@ async def _handle_notify_error(
             "command": command,
         },
     )
+    # Save to file queue for cross-process communication
+    params = {
+        "content": error_message,
+        "chat_id": chat_id,
+        "type": "error",
+        "data": {
+            "stack_trace": stack_trace,
+            "command": command,
+        },
+        "timestamp": datetime.now().isoformat()
+    }
+    _save_reply(params)
     await queue.send_to_telegram(msg)
     
     return "Error notification sent"
@@ -698,11 +737,11 @@ async def _handle_await_response(
     chat_id: int,
     queue,
 ) -> str:
-    """Handle await_user_response tool."""
+    """Handle await_user_response tool using file-based cross-process comms."""
     prompt = arguments.get("prompt", "")
-    timeout_seconds = arguments.get("timeout_seconds", 300)
+    timeout_seconds = float(arguments.get("timeout_seconds", 300))
     
-    # Send prompt
+    # Send outgoing notification (for in-memory bot if running in same process)
     msg = QueueMessage(
         type=MessageType.INFO,
         priority=Priority.HIGH,
@@ -711,14 +750,46 @@ async def _handle_await_response(
     )
     await queue.send_to_telegram(msg)
     
-    # Wait for user response
-    try:
-        response_msg = await queue.receive_from_telegram(timeout=float(timeout_seconds))
-        if response_msg:
-            return f"User response: {response_msg.content}"
-        return "No response received (timed out)"
-    except asyncio.TimeoutError:
-        return "Request timed out waiting for user response"
+    # Persist outgoing prompt for external bot process
+    _save_reply({
+        "content": prompt,
+        "chat_id": chat_id,
+        "type": "await_response",
+        "timestamp": datetime.now().isoformat()
+    })
+    
+    start_time = datetime.now()
+    end_time = start_time.timestamp() + timeout_seconds
+    
+    logger.info(f"Waiting for Telegram response from chat {chat_id} (timeout {timeout_seconds}s)...")
+    
+    # Poll for response from the prompts file (where the bot writes incoming messages)
+    while datetime.now().timestamp() < end_time:
+        prompts = _load_prompts()
+        
+        # Look for a message from this user that arrived after we started waiting
+        for i, p in enumerate(prompts):
+            p_chat_id = p.get("chat_id")
+            p_time_str = p.get("timestamp")
+            
+            if p_chat_id == chat_id and p_time_str:
+                try:
+                    p_time = datetime.fromisoformat(p_time_str)
+                    if p_time >= start_time:
+                        # Found a valid response!
+                        response_text = p.get("prompt", "")
+                        
+                        # Consume it so it's not reused by other tools
+                        prompts.pop(i)
+                        _save_prompts(prompts)
+                        
+                        return f"User response: {response_text}"
+                except ValueError:
+                    continue
+        
+        await asyncio.sleep(1.0)
+    
+    return "Request timed out waiting for user response"
 
 
 # ===== Pending Prompts Storage =====
@@ -727,9 +798,10 @@ async def _handle_await_response(
 
 import json
 from datetime import datetime
+from src.utils.paths import get_home_dir
 
-PROMPTS_FILE = Path.home() / ".antigravity_prompts.json"
-REPLIES_FILE = Path.home() / ".antigravity_replies.json"
+PROMPTS_FILE = get_home_dir() / ".antigravity_prompts.json"
+REPLIES_FILE = get_home_dir() / ".antigravity_replies.json"
 
 
 def _load_prompts() -> list[dict[str, Any]]:
@@ -1065,8 +1137,13 @@ async def _handle_get_project_context(arguments: dict[str, Any]) -> str:
         
         if context.get("file_counts"):
             lines.append("\n📊 File types:")
-            for ext, count in list(context["file_counts"].items())[:5]:
+            count_limit = 5
+            curr_count = 0
+            for ext, count in context["file_counts"].items():
+                if curr_count >= count_limit:
+                    break
                 lines.append(f"   {ext}: {count}")
+                curr_count += 1
         
         return "\n".join(lines)
         

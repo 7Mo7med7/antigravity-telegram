@@ -38,6 +38,7 @@ from src.monitors.tasks import create_task_watcher
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    stream=sys.stderr,  # Force logging to stderr
 )
 logger = logging.getLogger(__name__)
 
@@ -98,8 +99,9 @@ class AntigravityMobileCommand:
         """Monitor for replies from the Agent process."""
         import json
         from pathlib import Path
+        from src.utils.paths import get_home_dir
         
-        replies_file = Path.home() / ".antigravity_replies.json"
+        replies_file = get_home_dir() / ".antigravity_replies.json"
         
         while True:
             try:
@@ -330,8 +332,8 @@ def main():
         else:
             config = Config.from_env()
     except ValueError as e:
-        print(f"Configuration error: {e}")
-        print("Please set up your .env file based on .env.example")
+        logger.error(f"Configuration error: {e}")
+        logger.error("Please set up your .env file based on .env.example")
         sys.exit(1)
     
     # Create and run application

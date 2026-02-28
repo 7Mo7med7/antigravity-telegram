@@ -10,8 +10,14 @@ import logging
 from pathlib import Path
 from typing import Any, Optional
 
+import sys
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
+
+if sys.platform == "win32":
+    import io
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+    sys.stdin = io.TextIOWrapper(sys.stdin.buffer, encoding='utf-8')
 from mcp.types import (
     TextContent,
     Tool,
@@ -68,11 +74,19 @@ class TelegramBridgeServer:
                 chat_id_from_queue, _ = queue.get_status_message()
                 chat_id = chat_id_from_queue
             
+            # Fallback to config authorized IDs if still no chat_id
+            if not chat_id:
+                from src.config import get_config
+                config = get_config()
+                if config.authorized_chat_ids:
+                    chat_id = config.authorized_chat_ids[0]
+                    logger.info(f"Using fallback chat_id from config: {chat_id}")
+            
             if not chat_id:
                 return CallToolResult(
                     content=[TextContent(
                         type="text",
-                        text="Error: No chat ID available. User must initiate conversation first.",
+                        text="Error: No chat ID available. User must initiate conversation first by sending a message to the bot.",
                     )],
                     isError=True,
                 )
