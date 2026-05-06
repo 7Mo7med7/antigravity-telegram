@@ -1,77 +1,93 @@
-# 🚀 Antigravity Mobile Command
+# 🚀 Antigravity Telegram Bridge
 
-**Transform your mobile device into a remote Mission Control for your coding environment.**
+**Control your Antigravity IDE from Telegram — send tasks, get screenshots, manage projects remotely.**
 
-Antigravity Mobile Command is an "Agentic Bridge" that leverages Google Antigravity's native Model Context Protocol (MCP) and Artifact system to provide a bi-directional, real-time feedback loop via Telegram.
+A complete Telegram-to-IDE bridge that lets you control [Antigravity IDE](https://antigravity.codes) from your phone. Send coding tasks via Telegram, and the AI agent executes them automatically.
 
-![Telegram Bot Preview](docs/preview.png)
+---
 
 ## ✨ Features
 
-- **📱 Prompt-to-Action Loop**: Send coding tasks from your phone, approve plans with inline buttons
-- **📸 Visual Verification**: Auto-receive screenshots and recordings of UI changes
-- **✅ Interactive Governance**: Approve or reject code diffs via Telegram buttons
-- **🚨 Error Awareness**: Get notified of terminal crashes with full stack traces
-- **📊 Live Status Ticker**: Real-time progress updates without message spam
+- **📱 Remote Task Execution** — Send any coding task from Telegram and it gets executed in Antigravity
+- **📂 Project Management** — Browse, select, and switch between projects via Telegram buttons
+- **📸 Screenshot & Artifacts** — Receive screenshots and file artifacts directly in Telegram
+- **✅ Approval Workflow** — Approve or reject plans and code changes from your phone
+- **🔄 Auto-Trigger** — Tasks are automatically sent to Antigravity using the SDK (no manual paste needed!)
+- **🛡️ MCP Server** — Full Model Context Protocol integration for Antigravity tools
 
-## 🛠️ Quick Start
+---
+
+## 🏗️ Architecture
+
+```
+Telegram Bot ← → Task File (telegram_tasks.md) ← → Auto-Trigger Daemon → Antigravity IDE
+                                                      (uses antigravity-automation SDK)
+      ↕                                                         ↕
+MCP Server (telegram-bridge)  ←  →  Antigravity Agent (reads/writes via MCP tools)
+```
+
+### Components
+
+| Component | Description |
+|-----------|-------------|
+| **Telegram Bot** | Receives messages, manages projects, sends confirmations |
+| **Auto-Trigger Daemon** | Watches task file, sends commands to Antigravity via SDK |
+| **MCP Server** | Provides tools for Antigravity agent to communicate back |
+| **Task File** | `~/telegram_tasks.md` — shared state between bot and trigger |
+
+---
+
+## 📦 Installation
 
 ### Prerequisites
-
 - Python 3.10+
+- [Antigravity IDE](https://antigravity.codes) installed
 - A Telegram Bot Token (from [@BotFather](https://t.me/BotFather))
-- Your Telegram Chat ID (from [@userinfobot](https://t.me/userinfobot))
 
-### Installation
+### Steps
 
-```bash
-# Clone the repository
-git clone https://github.com/yourusername/antigravity-telegram.git
-cd antigravity-telegram
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/antigravity-telegram.git
+   cd antigravity-telegram
+   ```
 
-# Install dependencies
-pip install -e .
+2. **Install dependencies:**
+   ```bash
+   pip install -e .
+   # For Windows GUI automation fallback:
+   pip install -e ".[win32]"
+   ```
 
-# Or with uv
-uv pip install -e .
-```
+3. **Configure environment:**
+   ```bash
+   cp .env.example .env
+   # Edit .env with your settings
+   ```
 
-### Configuration
+4. **Install Antigravity Automation extension:**
+   - Open Antigravity IDE
+   - Go to Extensions (`Ctrl+Shift+X`)
+   - Search for "Antigravity Automation"
+   - Install and reload
+   - Run "Start Antigravity Bridge" from Command Palette
 
-1. Copy the example environment file:
-```bash
-cp .env.example .env
-```
+---
 
-2. Edit `.env` with your credentials:
-```bash
-TELEGRAM_BOT_TOKEN=your_bot_token_from_botfather
+## ⚙️ Configuration
+
+### `.env` file
+
+```env
+TELEGRAM_BOT_TOKEN=your_bot_token_here
 AUTHORIZED_CHAT_IDS=your_chat_id
 ARTIFACTS_PATH=~/.gemini/antigravity/artifacts
+TASK_WATCH_PATH=C:\Users\YourName\antigravity-telegram
 ```
 
-### Running
+### MCP Config (`~/.gemini/antigravity/mcp_config.json`)
 
-**Run both Telegram bot and MCP server:**
-```bash
-python -m src.main
-```
-
-**Run only the Telegram bot:**
-```bash
-python -m src.main --mode bot
-```
-
-**Run only the MCP server (for Antigravity integration):**
-```bash
-python -m src.main --mode mcp
-```
-
-## 🔌 Antigravity MCP Integration
-
-### 1. Add to MCP Config
-
-Add the Telegram bridge to your Antigravity MCP configuration (`~/.gemini/mcp_config.json`):
+Add the telegram-bridge server to your MCP config:
 
 ```json
 {
@@ -79,9 +95,9 @@ Add the Telegram bridge to your Antigravity MCP configuration (`~/.gemini/mcp_co
     "telegram-bridge": {
       "command": "python",
       "args": ["-m", "src.main", "--mode", "mcp"],
-      "cwd": "/path/to/antigravity-telegram",
+      "cwd": "C:\\Users\\YourName\\antigravity-telegram",
       "env": {
-        "TELEGRAM_BOT_TOKEN": "your_token",
+        "TELEGRAM_BOT_TOKEN": "your_bot_token",
         "AUTHORIZED_CHAT_IDS": "your_chat_id",
         "ARTIFACTS_PATH": "~/.gemini/antigravity/artifacts"
       }
@@ -90,102 +106,143 @@ Add the Telegram bridge to your Antigravity MCP configuration (`~/.gemini/mcp_co
 }
 ```
 
-### 2. Copy the Workflow
+---
 
-Copy the workflow file to your Antigravity workflows:
-```bash
-cp workflows/mobile-command.md ~/.agent/workflows/
+## 🚀 Usage
+
+### Starting the Bridge
+
+**Windows (PowerShell):**
+```powershell
+.\start_bridge.ps1
 ```
 
-### 3. Use from Telegram
+**Manual start:**
+```bash
+# Start bot
+python -m src.main --mode bot
 
-1. Start a chat with your bot on Telegram
-2. Send `/start` to verify the connection
-3. Send `/prompt "Your coding task here"`
-4. Approve plans and review changes from your phone!
+# In another terminal, start auto-trigger
+python auto_trigger_win.py
+```
 
-## 📱 Telegram Commands
+### Telegram Commands
 
-| Command | Description |
-|---------|-------------|
-| `/start` | Show welcome message and verify connection |
-| `/prompt <text>` | Send a coding task to Antigravity |
-| `/status` | Check current execution status |
-| `/cancel` | Cancel the current operation |
-| `/help` | Show help message |
+| Command | Alias | Description |
+|---------|-------|-------------|
+| `/start` | — | Show welcome message |
+| `/prompt <task>` | `/p` | Send a coding task |
+| `/status` | `/s` | Check current status |
+| `/cancel` | `/x` | Cancel current task |
+| `/screenshot` | `/ss` | Request a screenshot |
+| `/setproject <path>` | `/dir` | Set project directory |
+| `/projects` | — | Browse available projects |
 
-## 🔧 MCP Tools Available
+**Or just type any message** — it's treated as a task automatically!
 
-The following tools are exposed to Antigravity for communication:
+### MCP Tools (for Antigravity Agent)
 
 | Tool | Description |
 |------|-------------|
-| `send_telegram_message` | Send messages to the user |
-| `request_plan_approval` | Request approval for implementation plans |
-| `request_change_approval` | Request approval for code changes |
-| `send_artifact` | Send screenshots/recordings to Telegram |
-| `update_status` | Update the status ticker message |
-| `notify_error` | Send critical error notifications |
-| `await_user_response` | Wait for user input |
+| `send_telegram_message` | Send status updates to Telegram |
+| `request_plan_approval` | Request user approval for plans |
+| `send_artifact` | Send screenshots/files to Telegram |
+| `update_status` | Update progress ticker |
+| `notify_error` | Report errors to user |
+| `get_pending_prompts` | Check for queued tasks |
+| `read_project_file` | Read files from project |
+| `write_project_file` | Write files to project |
+| `run_terminal_command` | Execute terminal commands |
+| `get_project_context` | Get project info |
 
-## 🏗️ Architecture
+---
 
-```
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│  📱 Telegram    │◄───►│  🌉 Python       │◄───►│  🌌 Antigravity │
-│     App         │     │     Bridge       │     │     Agent       │
-└─────────────────┘     └──────────────────┘     └─────────────────┘
-                               │
-                               ▼
-                        ┌──────────────────┐
-                        │  📁 Artifact     │
-                        │     Watcher      │
-                        └──────────────────┘
-```
+## 🔧 How It Works
+
+### Task Flow
+1. **User sends message** in Telegram
+2. **Bot receives message**, writes to `~/telegram_tasks.md`, opens project in Antigravity
+3. **Auto-Trigger daemon** detects file change
+4. **Sends command** to Antigravity via SDK → HTTP → CDP → PyAutoGUI (fallback chain)
+5. **Antigravity agent** executes the task
+6. **Agent uses MCP tools** to send results back to Telegram
+
+### Auto-Trigger Methods (Priority Order)
+
+| # | Method | Reliability | Requirement |
+|---|--------|-------------|-------------|
+| 1 | **SDK** | ⭐⭐⭐⭐⭐ | `antigravity-automation` extension installed |
+| 2 | **HTTP** | ⭐⭐⭐⭐ | Extension bridge running on port 5000 |
+| 3 | **CDP** | ⭐⭐⭐ | IDE launched with `--remote-debugging-port` |
+| 4 | **PyAutoGUI** | ⭐⭐ | Windows only, window must be visible |
+
+---
 
 ## 📁 Project Structure
 
 ```
 antigravity-telegram/
 ├── src/
-│   ├── main.py              # Entry point
+│   ├── main.py              # Application entry point
 │   ├── config.py            # Configuration management
 │   ├── bot/
 │   │   ├── handlers.py      # Telegram command handlers
 │   │   ├── keyboards.py     # Inline keyboard builders
-│   │   └── message_queue.py # Async message queue
+│   │   └── message_queue.py # Inter-process message queue
 │   ├── mcp_server/
 │   │   ├── server.py        # MCP server implementation
 │   │   ├── tools.py         # MCP tool definitions
-│   │   └── state.py         # Approval state management
+│   │   └── state.py         # State management
 │   ├── monitors/
-│   │   ├── artifacts.py     # Artifact directory watcher
-│   │   └── terminal.py      # Terminal output monitor
+│   │   ├── tasks.py         # Task file watcher
+│   │   ├── artifacts.py     # Artifact watcher
+│   │   └── terminal.py      # Terminal monitor
 │   └── utils/
-│       └── formatting.py    # Message formatting
-├── config/
-│   └── mcp_config.json      # MCP config template
-├── workflows/
-│   └── mobile-command.md    # Antigravity workflow
-├── .env.example
-├── pyproject.toml
-└── README.md
+│       ├── task_file.py     # Task file read/write
+│       ├── project_manager.py # Project registry
+│       ├── formatting.py    # Message formatting
+│       └── paths.py         # Path utilities
+├── auto_trigger_win.py      # Windows auto-trigger daemon
+├── start_bridge.ps1         # Windows startup script
+├── pyproject.toml           # Project config
+├── .env                     # Environment variables (not in git)
+└── .gitignore
 ```
-
-## 🔒 Security
-
-- Only authorized chat IDs can interact with the bot
-- Bot tokens are stored in environment variables
-- Session files are gitignored
-
-## 📝 License
-
-MIT License - see [LICENSE](LICENSE) for details.
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
 
 ---
 
-Built with ❤️ for the Antigravity community
+## 🛠️ Troubleshooting
+
+### Bot not executing tasks?
+1. **Install Antigravity Automation extension** in the IDE
+2. Run "Start Antigravity Bridge" from the Command Palette
+3. Verify the bridge is running: `curl http://localhost:5000/get_command`
+
+### MCP server not connecting?
+1. Check `mcp_config.json` is valid JSON
+2. Verify the `cwd` path is correct
+3. Ensure `.env` file has correct `TELEGRAM_BOT_TOKEN`
+
+### Auto-trigger not working?
+1. Check `auto_trigger.log` for errors
+2. Ensure the task file exists: `~/telegram_tasks.md`
+3. Try running `python auto_trigger_win.py` manually to see output
+
+---
+
+## 📄 License
+
+MIT License — see [LICENSE](LICENSE) for details.
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
+
+---
+
+*Built with ❤️ for remote development with Antigravity IDE*

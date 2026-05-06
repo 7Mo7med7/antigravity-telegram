@@ -29,6 +29,10 @@ class CallbackData:
     CANCEL = "cancel"
     CONTINUE = "continue"
     
+    # Project selection
+    SELECT_PROJECT = "sel_proj:"
+    NEW_PROJECT = "new_project"
+    
     # Prefixes for data with IDs
     APPROVAL_PREFIX = "approval:"
     ARTIFACT_PREFIX = "artifact:"
@@ -151,4 +155,39 @@ def multi_row_keyboard(rows: list[list[tuple[str, str]]]) -> InlineKeyboardMarku
         [InlineKeyboardButton(text, callback_data=data) for text, data in row]
         for row in rows
     ]
+    return InlineKeyboardMarkup(keyboard)
+
+
+def project_list_keyboard(projects: list[dict]) -> InlineKeyboardMarkup:
+    """
+    Create keyboard showing discovered projects as selectable buttons.
+    
+    Args:
+        projects: List of dicts with 'name' and 'path' keys
+        
+    Returns:
+        Keyboard with one project per row + New Project button
+    """
+    keyboard = []
+    
+    for proj in projects:
+        name = proj["name"]
+        path = proj["path"]
+        # Callback data max 64 bytes — use index-based approach
+        idx = proj.get("idx", 0)
+        keyboard.append([
+            InlineKeyboardButton(
+                f"📁 {name}",
+                callback_data=f"{CallbackData.SELECT_PROJECT}{idx}",
+            )
+        ])
+    
+    # Add "New Project" button
+    keyboard.append([
+        InlineKeyboardButton(
+            "➕ New Project",
+            callback_data=CallbackData.NEW_PROJECT,
+        )
+    ])
+    
     return InlineKeyboardMarkup(keyboard)

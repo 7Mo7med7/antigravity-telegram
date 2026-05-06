@@ -3,6 +3,7 @@ File-based task injection for seamless Telegram → Antigravity flow.
 """
 
 import os
+import sys
 import subprocess
 from pathlib import Path
 from datetime import datetime
@@ -84,7 +85,7 @@ This file contains tasks sent from Telegram. Antigravity should process these au
 """
         task_content = header + task_content
     
-    with open(task_file, mode) as f:
+    with open(task_file, mode, encoding="utf-8") as f:
         f.write(task_content)
     
     # Auto-open the file
@@ -96,7 +97,7 @@ This file contains tasks sent from Telegram. Antigravity should process these au
 
 def open_task_file(task_file: Optional[Path] = None) -> bool:
     """
-    Open the task file in the default application.
+    Open the task file in the default application (cross-platform).
     
     Args:
         task_file: Path to open, defaults to the standard task file
@@ -111,8 +112,13 @@ def open_task_file(task_file: Optional[Path] = None) -> bool:
         return False
     
     try:
-        # macOS: open with default app
-        subprocess.run(["open", str(task_file)], check=True)
+        if sys.platform == "win32":
+            os.startfile(str(task_file))
+        elif sys.platform == "darwin":
+            subprocess.run(["open", str(task_file)], check=True)
+        else:
+            # Linux
+            subprocess.run(["xdg-open", str(task_file)], check=True)
         return True
     except Exception:
         return False
@@ -120,7 +126,7 @@ def open_task_file(task_file: Optional[Path] = None) -> bool:
 
 def copy_to_clipboard(text: str) -> bool:
     """
-    Copy text to system clipboard (macOS).
+    Copy text to system clipboard (cross-platform).
     
     Args:
         text: Text to copy
@@ -129,13 +135,33 @@ def copy_to_clipboard(text: str) -> bool:
         True if copied successfully
     """
     try:
-        process = subprocess.Popen(
-            ['pbcopy'],
-            stdin=subprocess.PIPE,
-            text=True
-        )
-        process.communicate(input=text)
-        return process.returncode == 0
+        if sys.platform == "win32":
+            process = subprocess.Popen(
+                ['clip.exe'],
+                stdin=subprocess.PIPE,
+                text=True
+            )
+            process.communicate(input=text)
+            return process.returncode == 0
+        elif sys.platform == "darwin":
+            process = subprocess.Popen(
+                ['pbcopy'],
+                stdin=subprocess.PIPE,
+                text=True
+            )
+            process.communicate(input=text)
+            return process.returncode == 0
+        else:
+            # Linux — try xclip first, then xsel
+            for cmd in [['xclip', '-selection', 'clipboard'], ['xsel', '--clipboard', '--input']]:
+                try:
+                    process = subprocess.Popen(cmd, stdin=subprocess.PIPE, text=True)
+                    process.communicate(input=text)
+                    if process.returncode == 0:
+                        return True
+                except FileNotFoundError:
+                    continue
+            return False
     except Exception:
         return False
 
@@ -153,3 +179,4 @@ def get_latest_task() -> Optional[str]:
     if task_file.exists():
         return task_file.read_text()
     return None
+

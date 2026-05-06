@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.*.local
+.env.txt
 
 # Python
 __pycache__/
@@ -37,6 +38,7 @@ env/
 *.swp
 *.swo
 *~
+.agent/
 
 # Testing
 .pytest_cache/
@@ -54,3 +56,14 @@ Thumbs.db
 # Telegram session files (security sensitive)
 *.session
 *.session-journal
+
+# Task files (generated at runtime)
+telegram_tasks.md
+
+# State files
+.antigravity_prompts.json
+.antigravity_replies.json
+telegram_projects.json
+
+# Lock files (large)
+uv.lock

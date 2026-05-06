@@ -26,7 +26,7 @@ class Config:
     
     # Task Watcher
     task_file_name: str = "telegram_tasks.md"
-    task_watch_path: Path = field(default_factory=lambda: Path("/Users/bhuvan_ade"))
+    task_watch_path: Path = field(default_factory=lambda: get_home_dir())
     
     # MCP settings
     mcp_server_name: str = "telegram-bridge"
@@ -58,7 +58,7 @@ class Config:
         workspace_path = Path(workspace_path_str).expanduser()
         
         task_file_name = os.getenv("TASK_FILE_NAME", "telegram_tasks.md")
-        task_watch_path_str = os.getenv("TASK_WATCH_PATH", "/Users/bhuvan_ade")
+        task_watch_path_str = os.getenv("TASK_WATCH_PATH", str(get_home_dir()))
         task_watch_path = Path(task_watch_path_str).expanduser()
         
         return cls(

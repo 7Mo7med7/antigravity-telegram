@@ -245,7 +245,9 @@ def search_project_code(
     max_results: int = 20
 ) -> List[Dict[str, Any]]:
     """
-    Search for code patterns in the project using grep.
+    Search for code patterns in the project (cross-platform).
+    
+    Uses findstr on Windows and grep on Unix systems.
     
     Args:
         query: Search string or pattern
@@ -256,45 +258,55 @@ def search_project_code(
     Returns:
         List of match dicts with file, line, and content
     """
+    import sys
+    
     pm = get_project_manager()
     base = project_path or pm.get_current_path()
     
     if not base:
         raise ValueError("No project context set")
     
-    # Build grep command
-    cmd = ["grep", "-rn", "--include=*"]
+    ignore_dirs = {'node_modules', '.git', '__pycache__', '.next', 'dist', 'build'}
     
-    if file_types:
-        cmd = ["grep", "-rn"]
-        for ext in file_types:
-            ext = ext if ext.startswith('.') else f'.{ext}'
-            cmd.extend(["--include", f"*{ext}"])
-    
-    cmd.extend([
-        "--exclude-dir=node_modules",
-        "--exclude-dir=.git",
-        "--exclude-dir=__pycache__",
-        "--exclude-dir=.next",
-        "--exclude-dir=dist",
-        "--exclude-dir=build",
-        query,
-        str(base)
-    ])
-    
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=10
-        )
+    if sys.platform == "win32":
+        # Use findstr on Windows
+        cmd = ["findstr", "/S", "/N", "/I"]
         
+        if file_types:
+            # findstr doesn't support --include, so we use file patterns
+            patterns = []
+            for ext in file_types:
+                ext = ext if ext.startswith('.') else f'.{ext}'
+                patterns.append(f"*{ext}")
+            # We'll search each pattern separately and combine
+            all_matches = []
+            for pat in patterns:
+                sub_cmd = cmd + [query, str(Path(base) / "**" / pat)]
+                try:
+                    result = subprocess.run(
+                        sub_cmd, capture_output=True, text=True, timeout=10,
+                        cwd=str(base)
+                    )
+                    all_matches.extend(result.stdout.strip().split('\n'))
+                except Exception:
+                    pass
+            raw_lines = [l for l in all_matches if l.strip()]
+        else:
+            cmd.extend([query, str(Path(base) / "*")])
+            try:
+                # Use /S for recursive search in the base directory
+                result = subprocess.run(
+                    ["findstr", "/S", "/N", "/I", query, "*"],
+                    capture_output=True, text=True, timeout=10,
+                    cwd=str(base)
+                )
+                raw_lines = [l for l in result.stdout.strip().split('\n') if l.strip()]
+            except Exception as e:
+                return [{"error": str(e)}]
+        
+        # Parse findstr output: "filename:linenum:content"
         matches = []
-        for line in result.stdout.strip().split('\n')[:max_results]:
-            if not line:
-                continue
-            
+        for line in raw_lines[:max_results]:
             parts = line.split(':', 2)
             if len(parts) >= 3:
                 file_path = parts[0]
@@ -302,19 +314,73 @@ def search_project_code(
                     rel_path = str(Path(file_path).relative_to(base))
                 except ValueError:
                     rel_path = file_path
-                    
+                
+                # Skip ignored directories
+                if any(d in rel_path.split(os.sep) for d in ignore_dirs):
+                    continue
+                
                 matches.append({
                     "file": rel_path,
-                    "line": int(parts[1]),
+                    "line": int(parts[1]) if parts[1].isdigit() else 0,
                     "content": parts[2].strip()[:200]
                 })
         
         return matches
         
-    except subprocess.TimeoutExpired:
-        return [{"error": "Search timed out"}]
-    except Exception as e:
-        return [{"error": str(e)}]
+    else:
+        # Use grep on Unix (macOS/Linux)
+        cmd = ["grep", "-rn", "--include=*"]
+        
+        if file_types:
+            cmd = ["grep", "-rn"]
+            for ext in file_types:
+                ext = ext if ext.startswith('.') else f'.{ext}'
+                cmd.extend(["--include", f"*{ext}"])
+        
+        cmd.extend([
+            "--exclude-dir=node_modules",
+            "--exclude-dir=.git",
+            "--exclude-dir=__pycache__",
+            "--exclude-dir=.next",
+            "--exclude-dir=dist",
+            "--exclude-dir=build",
+            query,
+            str(base)
+        ])
+        
+        try:
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=10
+            )
+            
+            matches = []
+            for line in result.stdout.strip().split('\n')[:max_results]:
+                if not line:
+                    continue
+                
+                parts = line.split(':', 2)
+                if len(parts) >= 3:
+                    file_path = parts[0]
+                    try:
+                        rel_path = str(Path(file_path).relative_to(base))
+                    except ValueError:
+                        rel_path = file_path
+                        
+                    matches.append({
+                        "file": rel_path,
+                        "line": int(parts[1]),
+                        "content": parts[2].strip()[:200]
+                    })
+            
+            return matches
+            
+        except subprocess.TimeoutExpired:
+            return [{"error": "Search timed out"}]
+        except Exception as e:
+            return [{"error": str(e)}]
 
 
 def run_terminal_command(

@@ -218,16 +218,19 @@ def format_info_message(
 
 def escape_markdown(text: str) -> str:
     """
-    Escape special Markdown characters for Telegram.
+    Escape special Markdown characters for Telegram (Markdown V1).
+    
+    Note: The bot uses ParseMode.MARKDOWN (V1), which only needs
+    escaping for: _ * ` [
     
     Args:
         text: Text to escape
         
     Returns:
-        Escaped text safe for Markdown parsing
+        Escaped text safe for Markdown V1 parsing
     """
-    # Characters that need escaping in Telegram MarkdownV2
-    special_chars = ['_', '*', '[', ']', '(', ')', '~', '`', '>', '#', '+', '-', '=', '|', '{', '}', '.', '!']
+    # Characters that need escaping in Telegram Markdown V1
+    special_chars = ['_', '*', '`', '[']
     
     for char in special_chars:
         text = text.replace(char, f'\\{char}')
