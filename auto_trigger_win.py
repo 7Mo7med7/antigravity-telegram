@@ -316,12 +316,12 @@ def trigger_antigravity_chat(task_info: dict) -> bool:
         logger.info(f"Trying {method_name} method...")
         try:
             if method_fn():
-                logger.info(f"✅ Successfully sent via {method_name}")
+                logger.info(f"SUCCESS: Sent via {method_name}")
                 return True
         except Exception as e:
-            logger.warning(f"❌ {method_name} failed: {e}")
+            logger.warning(f"FAILED: {method_name} failed: {e}")
     
-    logger.error("❌ All methods failed to send command to Antigravity")
+    logger.error("FAILED: All methods failed to send command to Antigravity")
     return False
 
 
@@ -382,9 +382,9 @@ def main():
     # Check SDK availability
     try:
         from antigravity_automation import AntigravityClient
-        logger.info("✅ antigravity-automation SDK is available")
+        logger.info("SUCCESS: antigravity-automation SDK is available")
     except ImportError:
-        logger.warning("⚠️ antigravity-automation SDK not found. Install: pip install antigravity-automation")
+        logger.warning("WARNING: antigravity-automation SDK not found. Install: pip install antigravity-automation")
     
     if not WATCH_FILE.exists():
         WATCH_FILE.touch()
